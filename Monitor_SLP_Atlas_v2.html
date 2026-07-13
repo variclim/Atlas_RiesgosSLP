@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>Atlas Dinamico de Riesgos / Meteorología</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Inter', 'Roboto', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0b2b3b 0%, #1a4a5f 100%);
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        .windy-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.96);
+            border-radius: 1.5rem;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: #0f2f3b;
+            padding: 0.5rem 1rem;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 5px;
+            border-bottom: 3px solid #ffb347;
+        }
+
+        .header h1 { 
+            font-size: clamp(0.85rem, 2.5vw, 1.1rem); 
+            display: flex; 
+            align-items: center; 
+            gap: 5px; 
+        }
+        .badge { 
+            background: #ffb347; 
+            color: #1e2f35; 
+            padding: 2px 8px; 
+            border-radius: 40px; 
+            font-size: clamp(0.5rem, 1.2vw, 0.6rem); 
+            font-weight: bold; 
+        }
+
+        .controls-bar {
+            background: #fefcf5;
+            padding: 0.4rem 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            border-bottom: 1px solid #e2e0d4;
+        }
+
+        .date-picker-area {
+            background: #eef3f7;
+            padding: 0.2rem 0.6rem;
+            border-radius: 2rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .date-picker-area label { 
+            font-weight: bold; 
+            color: #1e4a62; 
+            font-size: clamp(0.6rem, 1.2vw, 0.7rem); 
+        }
+        .date-picker-area input { 
+            padding: 2px 5px; 
+            border-radius: 2rem; 
+            border: 1px solid #cbd5e1; 
+            font-size: clamp(0.55rem, 1.2vw, 0.7rem); 
+            max-width: 120px;
+        }
+        .btn-primary, .btn-primary2, .btn-primary3, .btn-refresh { 
+            padding: 2px 10px; 
+            border-radius: 2rem; 
+            font-weight: bold; 
+            cursor: pointer; 
+            font-size: clamp(0.5rem, 1.2vw, 0.65rem); 
+            border: none; 
+            white-space: nowrap;
+        }
+        .btn-primary { background: #ff9f2e; }
+        .btn-primary2 { background: #27ae60; color: white; }
+        .btn-primary3 { background: #2980b9; color: white; }
+        .btn-refresh { background: #2c5f74; color: white; }
+
+        .main-layout {
+            display: flex;
+            flex-direction: row;
+            gap: 0;
+            background: #fefcf5;
+        }
+
+        .map-section {
+            flex: 1;
+            padding: clamp(0.3rem, 1vw, 0.8rem);
+            background: #fefcf5;
+            min-width: 0;
+        }
+
+        #map {
+            height: clamp(250px, 45vh, 420px);
+            border-radius: 0.8rem;
+            border: 1px solid #e2e0d4;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            width: 100%;
+        }
+
+        .side-panel {
+            width: clamp(240px, 25vw, 320px);
+            min-width: clamp(200px, 20vw, 320px);
+            background: #f8f9fa;
+            border-left: 1px solid #e2e0d4;
+            padding: clamp(0.3rem, 0.8vw, 0.6rem);
+            max-height: 80vh;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .side-panel::-webkit-scrollbar {
+            width: 4px;
+        }
+        .side-panel::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .side-panel::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+
+        .side-panel .titulo-panel {
+            font-size: clamp(0.6rem, 1.2vw, 0.75rem);
+            font-weight: bold;
+            color: #0f2f3b;
+            border-bottom: 2px solid #ffb347;
+            padding-bottom: 2px;
+            margin-bottom: 4px;
+        }
+
+        .side-panel .estacion-nombre {
+            font-size: clamp(0.7rem, 1.5vw, 0.85rem);
+            font-weight: bold;
+            color: #0f2f3b;
+        }
+
+        .side-panel .estacion-desc {
+            font-size: clamp(0.5rem, 1vw, 0.6rem);
+            color: #666;
+            margin-bottom: 3px;
+        }
+
+        .resumen-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            margin: 3px 0;
+        }
+        .resumen-grid .item {
+            background: white;
+            border-radius: 4px;
+            padding: 2px 3px;
+            text-align: center;
+            font-size: clamp(0.45rem, 0.9vw, 0.55rem);
+            border: 1px solid #e8e8e8;
+        }
+        .resumen-grid .item .valor {
+            font-weight: bold;
+            font-size: clamp(0.55rem, 1.2vw, 0.7rem);
+            display: block;
+        }
+        .resumen-grid .item .etiqueta {
+            font-size: clamp(0.4rem, 0.8vw, 0.5rem);
+            color: #888;
+        }
+
+        .panel-charts {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-top: 3px;
+        }
+
+        .panel-charts .chart-container {
+            background: white;
+            border-radius: 6px;
+            padding: 3px;
+            border: 1px solid #e8e8e8;
+            height: clamp(80px, 15vh, 120px);
+        }
+
+        .panel-charts .chart-container canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .desglose-section {
+            padding: clamp(0.2rem, 0.8vw, 0.5rem);
+            background: #fefcf5;
+        }
+
+        .desglose-section .desglose-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 3px;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .desglose-section .desglose-header h3 {
+            font-size: clamp(0.6rem, 1.2vw, 0.75rem);
+            color: #0f2f3b;
+        }
+
+        .btn-desglose-toggle {
+            background: #2980b9;
+            color: white;
+            border: none;
+            padding: 2px 10px;
+            border-radius: 2rem;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: clamp(0.5rem, 1vw, 0.6rem);
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        .btn-desglose-toggle:hover { background: #1a5276; }
+        .btn-desglose-toggle.activo { background: #e74c3c; }
+        .btn-desglose-toggle.activo:hover { background: #922b21; }
+
+        .desglose-contenido {
+            display: none;
+            background: white;
+            border-radius: 0.8rem;
+            border: 1px solid #e2e0d4;
+            padding: clamp(4px, 0.8vw, 8px);
+            max-height: clamp(200px, 40vh, 350px);
+            overflow-y: auto;
+        }
+        .desglose-contenido.mostrar {
+            display: block;
+        }
+
+        .desglose-contenido::-webkit-scrollbar {
+            width: 4px;
+        }
+        .desglose-contenido::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .desglose-contenido::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+
+        .dia-card {
+            border: 1px solid #e8e8e8;
+            border-radius: 4px;
+            padding: 4px 6px;
+            margin-bottom: 4px;
+            background: #fafafa;
+        }
+        .dia-card:last-child { margin-bottom: 0; }
+
+        .dia-card .dia-titulo {
+            font-size: clamp(0.55rem, 1vw, 0.65rem);
+            font-weight: bold;
+            color: #1e4a62;
+            background: #fff3e0;
+            display: inline-block;
+            padding: 1px 8px;
+            border-radius: 12px;
+            margin-bottom: 3px;
+        }
+
+        .dia-grid {
+            display: grid;
+            grid-template-columns: 30px 1fr 1fr 1fr 1fr 1fr;
+            gap: 2px;
+            font-size: clamp(0.45rem, 0.9vw, 0.55rem);
+        }
+        .dia-grid .dg-header {
+            font-weight: bold;
+            color: #555;
+            background: #eef3f7;
+            padding: 1px 3px;
+            text-align: center;
+            border-radius: 3px;
+            font-size: clamp(0.4rem, 0.8vw, 0.5rem);
+        }
+        .dia-grid .dg-cell {
+            padding: 1px 3px;
+            text-align: center;
+            border-radius: 3px;
+            font-size: clamp(0.45rem, 0.9vw, 0.55rem);
+        }
+        .dia-grid .dg-hora {
+            font-weight: bold;
+            color: #2c6e8f;
+        }
+
+        /* Colores de semáforo */
+        .precip-verde { background: #d4edda; color: #155724; }
+        .precip-amarillo { background: #fff3cd; color: #856404; }
+        .precip-naranja { background: #ffe5a3; color: #8a6d00; }
+        .precip-rojo { background: #f8d7da; color: #721c24; }
+        .precip-morado { background: #e8d4f8; color: #4a1a6b; }
+        .precip-negro { background: #2d2d2d; color: #ffffff; }
+
+        .wind-verde { background: #d4edda; color: #155724; }
+        .wind-amarillo { background: #fff3cd; color: #856404; }
+        .wind-naranja { background: #ffe5a3; color: #8a6d00; }
+        .wind-rojo { background: #f8d7da; color: #721c24; }
+
+        .temp-azul { background: #d4e8f7; color: #0c3d6b; }
+        .temp-verde { background: #d4edda; color: #155724; }
+        .temp-amarillo { background: #fff3cd; color: #856404; }
+        .temp-naranja { background: #ffe5a3; color: #8a6d00; }
+        .temp-rojo { background: #f8d7da; color: #721c24; }
+
+        .uv-verde { background: #d4edda; color: #155724; }
+        .uv-amarillo { background: #fff3cd; color: #856404; }
+        .uv-naranja { background: #ffe5a3; color: #8a6d00; }
+        .uv-rojo { background: #f8d7da; color: #721c24; }
+        .uv-morado { background: #e8d4f8; color: #4a1a6b; }
+
+        .prob-verde { background: #d4edda; color: #155724; }
+        .prob-amarillo { background: #fff3cd; color: #856404; }
+        .prob-naranja { background: #ffe5a3; color: #8a6d00; }
+        .prob-rojo { background: #f8d7da; color: #721c24; }
+
+        .badge-uv { display: inline-block; border-radius: 20px; padding: 1px 5px; font-size: clamp(0.45rem, 0.9vw, 0.55rem); font-weight: bold; }
+
+        .alert-message { padding: 0.1rem 1rem; font-size: 0.7rem; }
+        .error-card { background: #f8d7da; color: #721c24; padding: 10px; border-radius: 0.8rem; text-align: center; font-size: 0.65rem; }
+        .cargando-card { background: #fff3cd; color: #856404; padding: 10px; border-radius: 0.8rem; text-align: center; font-size: 0.65rem; }
+        footer { background: #e6edea; padding: 3px; text-align: center; font-size: clamp(0.4rem, 0.8vw, 0.5rem); color: #4f6f7a; }
+
+        .leaflet-popup-content {
+            margin: 4px 6px;
+            min-width: 180px;
+            max-width: 280px;
+        }
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+            padding: 0;
+            overflow: hidden;
+        }
+        .popup-resumen .popup-header {
+            background: #0f2f3b;
+            color: white;
+            padding: 2px 6px;
+            font-weight: bold;
+            font-size: clamp(0.55rem, 1vw, 0.7rem);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .popup-resumen .popup-body {
+            padding: 3px 5px;
+        }
+        .popup-resumen .popup-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 2px;
+        }
+        .popup-resumen .popup-grid .p-item {
+            background: #f8f9fa;
+            border-radius: 3px;
+            padding: 1px 3px;
+            text-align: center;
+            font-size: clamp(0.4rem, 0.8vw, 0.5rem);
+        }
+        .popup-resumen .popup-grid .p-item .p-valor {
+            font-weight: bold;
+            font-size: clamp(0.5rem, 1vw, 0.65rem);
+            display: block;
+        }
+        .popup-resumen .popup-footer {
+            font-size: clamp(0.35rem, 0.7vw, 0.45rem);
+            color: #888;
+            text-align: center;
+            padding: 2px;
+            border-top: 1px solid #eee;
+            margin-top: 2px;
+        }
+
+        @media (max-width: 1024px) {
+            .side-panel {
+                width: clamp(200px, 30vw, 280px);
+                min-width: 180px;
+            }
+            .resumen-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .dia-grid {
+                grid-template-columns: 28px 1fr 1fr 1fr 1fr 1fr;
+                font-size: 0.5rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 8px; }
+            .windy-container { border-radius: 1rem; }
+            
+            .main-layout {
+                flex-direction: column;
+            }
+            
+            .side-panel {
+                width: 100%;
+                min-width: unset;
+                border-left: none;
+                border-top: 1px solid #e2e0d4;
+                max-height: unset;
+                padding: 0.5rem;
+            }
+            
+            #map {
+                height: clamp(200px, 40vh, 300px);
+            }
+            
+            .resumen-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 3px;
+            }
+            
+            .panel-charts .chart-container {
+                height: clamp(70px, 12vh, 90px);
+            }
+            
+            .dia-grid {
+                grid-template-columns: 25px 1fr 1fr 1fr 1fr 1fr;
+                font-size: 0.45rem;
+                gap: 1px;
+            }
+            
+            .desglose-contenido {
+                max-height: clamp(150px, 30vh, 250px);
+            }
+            
+            .controls-bar {
+                padding: 0.3rem 0.6rem;
+            }
+            .date-picker-area {
+                padding: 0.15rem 0.4rem;
+            }
+            .date-picker-area input {
+                max-width: 90px;
+                font-size: 0.55rem;
+            }
+            .btn-primary, .btn-primary2, .btn-primary3, .btn-refresh {
+                padding: 2px 6px;
+                font-size: 0.5rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body { padding: 5px; }
+            .windy-container { border-radius: 0.8rem; }
+            
+            .header { padding: 0.3rem 0.6rem; }
+            .header h1 { font-size: 0.75rem; }
+            
+            .controls-bar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 4px;
+                padding: 0.3rem;
+            }
+            .date-picker-area {
+                flex-wrap: wrap;
+                justify-content: center;
+                padding: 0.2rem 0.3rem;
+                border-radius: 1rem;
+            }
+            .date-picker-area input {
+                max-width: 80px;
+                font-size: 0.5rem;
+            }
+            .btn-primary, .btn-primary2, .btn-primary3, .btn-refresh {
+                padding: 2px 5px;
+                font-size: 0.45rem;
+            }
+            
+            #map {
+                height: clamp(150px, 35vh, 220px);
+            }
+            
+            .side-panel {
+                padding: 0.3rem;
+            }
+            .resumen-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 2px;
+            }
+            .resumen-grid .item {
+                padding: 1px 2px;
+                font-size: 0.4rem;
+            }
+            .resumen-grid .item .valor {
+                font-size: 0.5rem;
+            }
+            
+            .panel-charts .chart-container {
+                height: clamp(55px, 10vh, 70px);
+            }
+            
+            .dia-grid {
+                grid-template-columns: 20px 1fr 1fr 1fr 1fr 1fr;
+                font-size: 0.4rem;
+                gap: 1px;
+            }
+            .dia-grid .dg-header {
+                font-size: 0.35rem;
+                padding: 1px 2px;
+            }
+            .dia-grid .dg-cell {
+                font-size: 0.4rem;
+                padding: 1px 2px;
+            }
+            
+            .desglose-contenido {
+                max-height: clamp(120px, 25vh, 180px);
+                padding: 3px;
+            }
+            .dia-card {
+                padding: 3px 4px;
+                margin-bottom: 3px;
+            }
+            .dia-card .dia-titulo {
+                font-size: 0.5rem;
+                padding: 1px 6px;
+            }
+            
+            .btn-desglose-toggle {
+                font-size: 0.45rem;
+                padding: 2px 6px;
+            }
+            .desglose-section .desglose-header h3 {
+                font-size: 0.55rem;
+            }
+            
+            .leaflet-popup-content {
+                min-width: 150px;
+                max-width: 220px;
+            }
+            .popup-resumen .popup-header {
+                font-size: 0.5rem;
+                padding: 2px 4px;
+            }
+            .popup-resumen .popup-grid .p-item {
+                font-size: 0.35rem;
+            }
+            .popup-resumen .popup-grid .p-item .p-valor {
+                font-size: 0.45rem;
+            }
+            
+            .badge { font-size: 0.4rem; padding: 1px 4px; }
+            .badge-uv { font-size: 0.4rem; padding: 1px 3px; }
+            .alert-message { font-size: 0.55rem; padding: 0.1rem 0.5rem; }
+        }
+
+        @media (max-width: 360px) {
+            .date-picker-area {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 3px;
+            }
+            .date-picker-area input {
+                max-width: 100%;
+            }
+            .dia-grid {
+                grid-template-columns: 18px 1fr 1fr 1fr 1fr 1fr;
+                font-size: 0.35rem;
+            }
+            .resumen-grid {
+                grid-template-columns: 1fr 1fr 1fr;
+            }
+            .resumen-grid .item .valor {
+                font-size: 0.45rem;
+            }
+            .resumen-grid .item .etiqueta {
+                font-size: 0.35rem;
+            }
+        }
+
+        @media (min-width: 1400px) {
+            .side-panel {
+                width: 340px;
+                min-width: 340px;
+            }
+            #map {
+                height: 480px;
+            }
+            .panel-charts .chart-container {
+                height: 140px;
+            }
+            .resumen-grid .item {
+                font-size: 0.6rem;
+            }
+            .resumen-grid .item .valor {
+                font-size: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="windy-container">
+    <div class="header">
+        <h1>🌎 Seguimiento Meteorológico </h1>
+        <div class="badge">Atlas Dinámico de Riesgos SLP</div>
+    </div>
+
+    <div class="controls-bar">
+        <div class="date-picker-area">
+            <label>📅 Fecha:</label>
+            <input type="date" id="fechaBase" value="">
+            <button class="btn-primary" id="cargarFechaBtn">🌍 Obtener</button>
+            <button class="btn-primary2" id="informe1DiaBtn">📄 1 día</button>
+            <button class="btn-primary3" id="informe3DiasBtn">📊 3 días</button>
+            <button class="btn-refresh" id="refrescarBtn">🔄</button>
+        </div>
+    </div>
+
+    <div id="globalAlert" class="alert-message"></div>
+    
+    <div class="main-layout">
+        <div class="map-section">
+            <div id="map"></div>
+        </div>
+        <div class="side-panel" id="sidePanel">
+            <div class="titulo-panel">📍 Informe Meteorológico</div>
+            <div id="panelContent">
+                <p style="font-size:clamp(0.5rem, 1vw, 0.6rem); color:#888; text-align:center; padding:15px 0;">
+                    Haz clic en un marcador del mapa
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="desglose-section" id="desgloseSection">
+        <div class="desglose-header">
+            <h3>📊 Desglose horario</h3>
+            <button class="btn-desglose-toggle" id="btnDesgloseToggle" onclick="toggleDesglose()">
+                📋 Ver desglose
+            </button>
+        </div>
+        <div class="desglose-contenido" id="desgloseContenido">
+            <p style="font-size:clamp(0.5rem, 1vw, 0.6rem); color:#888; text-align:center; padding:10px 0;">
+                Selecciona una estación en el mapa
+            </p>
+        </div>
+    </div>
+
+    <footer>🌎 VariClim 2026 | Datos actualizados cada 3h</footer>
+</div>
+
+<script>
+    // --------------------------------------------------------------
+    // 1. DEFINICIONES GLOBALES
+    // --------------------------------------------------------------
+    const UBICACIONES = [
+        { id: "centro", nombre: "Centro Histórico", descripcion: "Urbano Consolidado", lat: 22.1517, lon: -100.9789, justificacion: "Región de Isla de calor y confort térmico" },
+        { id: "industrial", nombre: "Zona Industrial", descripcion: "Zona Industrial", lat: 22.0910, lon: -100.9020, justificacion: "Importante para Calidad del aire e impacto urbano" },
+        { id: "tangamanga", nombre: "Parque Tangamanga I", descripcion: "Pulmón central (área verde)", lat: 22.1285, lon: -100.9980, justificacion: "Estación de control/referencia" },
+        { id: "sierra", nombre: "Sierra de San Miguelito", descripcion: "Zonas de Ladera", lat: 22.0550, lon: -101.0500, justificacion: "Orográfica y Recarga" },
+        { id: "lapila", nombre: "Delegación La Pila", descripcion: "Transición en Zona Industrial", lat: 22.0320, lon: -100.8350, justificacion: "Proximidad Zona Industrial" },
+        { id: "estanzuela", nombre: "Estanzuela", descripcion: "Zona de Transición Ecológica", lat: 22.254533, lon: -101.001959, justificacion: "Biodiversidad y Clima" },
+        { id: "agronomia", nombre: "Facultad de Agronomía", descripcion: "Zona agrícola", lat: 22.234990, lon: -100.862999, justificacion: "Referencia agrometeorológica" },
+        { id: "bocas", nombre: "Delegación de Bocas", descripcion: "Zona Periurbana Norte", lat: 22.515478, lon: -101.022859, justificacion: "Delegación" },
+        { id: "CIACyT", nombre: "CIACyT UASLP", descripcion: "Zona Poniente", lat: 22.162753, lon: -101.054273, justificacion: "Referencia Poniente" }
+    ];
+
+    let datosClima = {};
+    let currentView = '1DIA';
+    let fechaBaseActual = null;
+    let map = null;
+    let markers = [];
+    let selectedEstacion = null;
+    let chartTemp = null;
+    let chartPrecip = null;
+    let desgloseAbierto = false;
+    let cargando = false;
+
+    const fechaBaseInput = document.getElementById('fechaBase');
+    const cargarBtn = document.getElementById('cargarFechaBtn');
+    const informe1DiaBtn = document.getElementById('informe1DiaBtn');
+    const informe3DiasBtn = document.getElementById('informe3DiasBtn');
+    const refrescarBtn = document.getElementById('refrescarBtn');
+    const panelContent = document.getElementById('panelContent');
+    const desgloseContenido = document.getElementById('desgloseContenido');
+    const btnDesgloseToggle = document.getElementById('btnDesgloseToggle');
+
+    const BBOX = { minLon: -101.16851, minLat: 21.95761, maxLon: -100.74204, maxLat: 22.66066 };
+
+    // --------------------------------------------------------------
+    // FUNCIONES DE UTILIDAD
+    // --------------------------------------------------------------
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function parseLocalDate(dateString) {
+        const [year, month, day] = dateString.split('-').map(Number);
+        return new Date(year, month - 1, day);
+    }
+    function formatLocalDate(date, options = {}) { return date.toLocaleDateString('es-ES', options); }
+
+    function obtenerCategoriaViento(v) { 
+        if (v < 20) return { categoria: "Brisa Débil", nivel: 1 };
+        if (v <= 40) return { categoria: "Brisa Moderada", nivel: 2 };
+        if (v <= 70) return { categoria: "Viento Fuerte", nivel: 3 };
+        return { categoria: "Viento Intenso", nivel: 4 };
+    }
+    
+    function clasificarPrecipitacion(mm) {
+        const val = parseFloat(mm);
+        if (isNaN(val) || val < 0.1) return { tipo: "Sin precipitaciones", nivel: 0, descripcion: "sin precipitaciones significativas", color: "precip-verde" };
+        if (val <= 5) return { tipo: "Ligeras", nivel: 1, descripcion: "Ligeras (0 a 5 mm)", color: "precip-amarillo" };
+        if (val <= 20) return { tipo: "Moderadas", nivel: 2, descripcion: "Moderadas (5 a 20 mm)", color: "precip-naranja" };
+        if (val <= 50) return { tipo: "Fuertes", nivel: 3, descripcion: "Fuertes (20 a 50 mm)", color: "precip-rojo" };
+        if (val <= 75) return { tipo: "Muy Fuertes", nivel: 4, descripcion: "Muy Fuertes (50 a 75 mm)", color: "precip-morado" };
+        return { tipo: "Torrenciales", nivel: 5, descripcion: "Torrenciales (>75 mm)", color: "precip-negro" };
+    }
+    
+    function obtenerColorViento(vel) {
+        if (vel < 20) return { color: "wind-verde", nivel: 1 };
+        if (vel <= 40) return { color: "wind-amarillo", nivel: 2 };
+        if (vel <= 70) return { color: "wind-naranja", nivel: 3 };
+        return { color: "wind-rojo", nivel: 4 };
+    }
+    
+    function obtenerColorTemperatura(temp) {
+        if (temp < 10) return { color: "temp-azul", nivel: "Frío" };
+        if (temp <= 24) return { color: "temp-verde", nivel: "Confortable" };
+        if (temp <= 30) return { color: "temp-amarillo", nivel: "Caliente" };
+        if (temp <= 35) return { color: "temp-naranja", nivel: "Muy caliente" };
+        return { color: "temp-rojo", nivel: "Extremo" };
+    }
+    
+    function obtenerColorUV(uv) {
+        if (uv <= 2) return { color: "uv-verde", nivel: "Bajo" };
+        if (uv <= 5) return { color: "uv-amarillo", nivel: "Moderado" };
+        if (uv <= 7) return { color: "uv-naranja", nivel: "Alto" };
+        if (uv <= 10) return { color: "uv-rojo", nivel: "Muy Alto" };
+        return { color: "uv-morado", nivel: "Extremo" };
+    }
+    
+    function obtenerColorProbabilidad(prob) {
+        if (prob <= 30) return { color: "prob-verde", nivel: "Baja" };
+        if (prob <= 60) return { color: "prob-amarillo", nivel: "Moderada" };
+        if (prob <= 80) return { color: "prob-naranja", nivel: "Alta" };
+        return { color: "prob-rojo", nivel: "Muy Alta" };
+    }
+
+    function isSameDate(d1, d2) { 
+        return d1.getFullYear() === d2.getFullYear() && 
+               d1.getMonth() === d2.getMonth() && 
+               d1.getDate() === d2.getDate(); 
+    }
+
+    const TARGET_HOURS = [6, 9, 12, 15, 18, 21];
+
+    // --------------------------------------------------------------
+    // FUNCIONES DE FETCH CON REINTENTOS
+    // --------------------------------------------------------------
+    async function fetchWithRetry(url, maxRetries = 3, delay = 2000) {
+        let lastError = null;
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+            try {
+                const resp = await fetch(url);
+                if (resp.status === 429) {
+                    // Rate limit - esperar y reintentar
+                    const waitTime = delay * attempt;
+                    console.log(`Rate limit (429), esperando ${waitTime}ms antes de reintentar (intento ${attempt}/${maxRetries})`);
+                    await sleep(waitTime);
+                    continue;
+                }
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
+                return await resp.json();
+            } catch (err) {
+                lastError = err;
+                if (attempt < maxRetries) {
+                    const waitTime = delay * attempt;
+                    console.log(`Error en intento ${attempt}/${maxRetries}: ${err.message}. Reintentando en ${waitTime}ms...`);
+                    await sleep(waitTime);
+                }
+            }
+        }
+        throw new Error(`Falló después de ${maxRetries} intentos: ${lastError?.message || 'Error desconocido'}`);
+    }
+
+    async function fetchAllHoursData(lat, lon, targetDate) {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,windspeed_10m,windgusts_10m,winddirection_10m&timezone=auto&forecast_days=3`;
+        const data = await fetchWithRetry(url);
+        const result = { times: [], temps: [], precip: [], wind: [], gust: [], dir: [] };
+        for (let i = 0; i < data.hourly.time.length; i++) {
+            const hourDate = parseLocalDate(data.hourly.time[i].split('T')[0]);
+            const hour = new Date(data.hourly.time[i]).getHours();
+            if (isSameDate(hourDate, targetDate)) {
+                result.times.push(hour);
+                result.temps.push(Math.round(data.hourly.temperature_2m[i]));
+                result.precip.push(Number(data.hourly.precipitation[i]?.toFixed(1)) || 0);
+                result.wind.push(Math.round(data.hourly.windspeed_10m[i] || 0));
+                result.gust.push(Math.round(data.hourly.windgusts_10m[i] || 0));
+                result.dir.push(Math.round(data.hourly.winddirection_10m[i] || 0));
+            }
+        }
+        return result;
+    }
+
+    async function fetchHourlyData1Day(lat, lon, targetDate) {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,windspeed_10m,windgusts_10m,winddirection_10m&timezone=auto&forecast_days=3`;
+        const data = await fetchWithRetry(url);
+        const result = { times: [], temps: [], precip: [], wind: [], gust: [], dir: [] };
+        for (let i = 0; i < data.hourly.time.length; i++) {
+            const hourDate = parseLocalDate(data.hourly.time[i].split('T')[0]);
+            const hour = new Date(data.hourly.time[i]).getHours();
+            if (isSameDate(hourDate, targetDate) && TARGET_HOURS.includes(hour)) {
+                result.times.push(hour);
+                result.temps.push(Math.round(data.hourly.temperature_2m[i]));
+                result.precip.push(Number(data.hourly.precipitation[i]?.toFixed(1)) || 0);
+                result.wind.push(Math.round(data.hourly.windspeed_10m[i] || 0));
+                result.gust.push(Math.round(data.hourly.windgusts_10m[i] || 0));
+                result.dir.push(Math.round(data.hourly.winddirection_10m[i] || 0));
+            }
+        }
+        return result;
+    }
+
+    async function fetchHourlyData3Days(lat, lon, startDate) {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,windspeed_10m,windgusts_10m,winddirection_10m&timezone=auto&forecast_days=5`;
+        const data = await fetchWithRetry(url);
+        const days = [];
+        for (let d = 0; d < 3; d++) {
+            const targetDate = new Date(startDate);
+            targetDate.setDate(startDate.getDate() + d);
+            const dayData = { date: new Date(targetDate), times: [], temps: [], precip: [], wind: [], gust: [], dir: [] };
+            for (let i = 0; i < data.hourly.time.length; i++) {
+                const hourDate = parseLocalDate(data.hourly.time[i].split('T')[0]);
+                const hour = new Date(data.hourly.time[i]).getHours();
+                if (isSameDate(hourDate, targetDate) && TARGET_HOURS.includes(hour)) {
+                    dayData.times.push(hour);
+                    dayData.temps.push(Math.round(data.hourly.temperature_2m[i]));
+                    dayData.precip.push(Number(data.hourly.precipitation[i]?.toFixed(1)) || 0);
+                    dayData.wind.push(Math.round(data.hourly.windspeed_10m[i] || 0));
+                    dayData.gust.push(Math.round(data.hourly.windgusts_10m[i] || 0));
+                    dayData.dir.push(Math.round(data.hourly.winddirection_10m[i] || 0));
+                }
+            }
+            days.push(dayData);
+        }
+        return days;
+    }
+
+    async function fetchWeatherData(lat, lon, startDateLocal, tipo) {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,windspeed_10m_max,windgusts_10m_max,uv_index_max&timezone=auto&forecast_days=8`;
+        const data = await fetchWithRetry(url);
+        
+        if (tipo === '1DIA') {
+            let idx = -1;
+            for (let i = 0; i < data.daily.time.length; i++) {
+                const apiDate = parseLocalDate(data.daily.time[i]);
+                if (isSameDate(apiDate, startDateLocal)) { idx = i; break; }
+            }
+            if (idx === -1) throw new Error("Fecha fuera de rango");
+            
+            const tempMax = Math.round(data.daily.temperature_2m_max[idx]);
+            const tempMin = Math.round(data.daily.temperature_2m_min[idx]);
+            const precip = Math.round(data.daily.precipitation_sum[idx] || 0);
+            const probPrecip = Math.round(data.daily.precipitation_probability_max[idx] || 0);
+            const viento = Math.round(data.daily.windspeed_10m_max[idx] || 0);
+            const rafaga = Math.round(data.daily.windgusts_10m_max[idx] || 0);
+            const uv = Math.round(data.daily.uv_index_max[idx] || 0);
+            const precipInfo = clasificarPrecipitacion(precip);
+            const vientoInfo = obtenerCategoriaViento(viento);
+            const vientoColor = obtenerColorViento(viento);
+            const tempColor = obtenerColorTemperatura((tempMax + tempMin) / 2);
+            const uvColor = obtenerColorUV(uv);
+            const allHours = await fetchAllHoursData(lat, lon, startDateLocal);
+            const hourly = await fetchHourlyData1Day(lat, lon, startDateLocal);
+            
+            return {
+                tempMax: tempMax + "°C", tempMin: tempMin + "°C",
+                tempMaxRaw: tempMax, tempMinRaw: tempMin, tempColor: tempColor,
+                precipitacionTotal: precip + " mm", precipitacionTipo: precipInfo.tipo, 
+                precipitacionDesc: precipInfo.descripcion, precipitacionNivel: precipInfo.nivel,
+                precipColor: precipInfo.color,
+                probPrecipMax: probPrecip + "%", probPrecipRaw: probPrecip,
+                vientoVel: viento + " km/h", vientoCategoria: vientoInfo.categoria, vientoNivel: vientoInfo.nivel,
+                vientoColor: vientoColor.color, vientoRaw: viento,
+                rafagaVel: rafaga + " km/h", uvIndex: uv, uvColor: uvColor,
+                hourly: hourly, allHours: allHours, isMultiDay: false, fechaBase: startDateLocal
+            };
+        } else {
+            const indices = [];
+            for (let d = 0; d < 3; d++) {
+                const targetDate = new Date(startDateLocal); targetDate.setDate(startDateLocal.getDate() + d);
+                let idx = -1;
+                for (let i = 0; i < data.daily.time.length; i++) {
+                    const apiDate = parseLocalDate(data.daily.time[i]);
+                    if (isSameDate(apiDate, targetDate)) { idx = i; break; }
+                }
+                if (idx === -1) throw new Error(`Fecha fuera de rango`);
+                indices.push(idx);
+            }
+            
+            let maxTemp = -100, minTemp = 100, sumViento = 0, sumRafaga = 0, maxPrecip = 0, maxProbPrecip = 0, sumUV = 0;
+            let maxNivelPrecip = 0, precipitacionDescripcion = "", precipitacionTipo = "", precipColor = "precip-verde";
+            let tempsMax = [], tempsMin = [], precipDias = [], probDias = [], vientoDias = [], uvDias = [];
+            
+            for (let idx of indices) {
+                const tMax = data.daily.temperature_2m_max[idx];
+                const tMin = data.daily.temperature_2m_min[idx];
+                const precip = data.daily.precipitation_sum[idx] || 0;
+                const probPrecip = data.daily.precipitation_probability_max[idx] || 0;
+                const viento = data.daily.windspeed_10m_max[idx] || 0;
+                const rafaga = data.daily.windgusts_10m_max[idx] || 0;
+                const uv = data.daily.uv_index_max[idx] || 0;
+                
+                tempsMax.push(Math.round(tMax));
+                tempsMin.push(Math.round(tMin));
+                precipDias.push(Math.round(precip));
+                probDias.push(Math.round(probPrecip));
+                vientoDias.push(Math.round(viento));
+                uvDias.push(Math.round(uv));
+                
+                if (tMax > maxTemp) maxTemp = tMax;
+                if (tMin < minTemp) minTemp = tMin;
+                if (precip > maxPrecip) {
+                    maxPrecip = precip;
+                    const pi = clasificarPrecipitacion(precip);
+                    if (pi.nivel > maxNivelPrecip) { 
+                        maxNivelPrecip = pi.nivel; 
+                        precipitacionDescripcion = pi.descripcion; 
+                        precipitacionTipo = pi.tipo;
+                        precipColor = pi.color;
+                    }
+                }
+                if (probPrecip > maxProbPrecip) maxProbPrecip = probPrecip;
+                sumViento += viento; sumRafaga += rafaga; sumUV += uv;
+            }
+            
+            const avgViento = Math.round(sumViento / 3);
+            const avgRafaga = Math.round(sumRafaga / 3);
+            const avgUV = Math.round(sumUV / 3);
+            const vientoInfo = obtenerCategoriaViento(avgViento);
+            const vientoColor = obtenerColorViento(avgViento);
+            const tempColor = obtenerColorTemperatura((maxTemp + minTemp) / 2);
+            const uvColor = obtenerColorUV(avgUV);
+            const hourlyDays = await fetchHourlyData3Days(lat, lon, startDateLocal);
+            
+            return {
+                tempMax: Math.round(maxTemp) + "°C", tempMin: Math.round(minTemp) + "°C",
+                tempMaxRaw: Math.round(maxTemp), tempMinRaw: Math.round(minTemp), tempColor: tempColor,
+                precipitacionTotal: Math.round(maxPrecip) + " mm", precipitacionTipo: precipitacionTipo || "Variables", 
+                precipitacionDesc: precipitacionDescripcion || "variables", precipitacionNivel: maxNivelPrecip,
+                precipColor: precipColor,
+                probPrecipMax: Math.round(maxProbPrecip) + "%", probPrecipRaw: Math.round(maxProbPrecip),
+                vientoVel: avgViento + " km/h", vientoCategoria: vientoInfo.categoria, vientoNivel: vientoInfo.nivel,
+                vientoColor: vientoColor.color, vientoRaw: avgViento,
+                rafagaVel: avgRafaga + " km/h", uvIndex: avgUV, uvColor: uvColor,
+                hourlyDays: hourlyDays, isMultiDay: true, fechaBase: startDateLocal,
+                tempsMax: tempsMax, tempsMin: tempsMin, precipDias: precipDias, 
+                probDias: probDias, vientoDias: vientoDias, uvDias: uvDias
+            };
+        }
+    }
+
+    function getWeatherData(ubicacion) {
+        const d = datosClima[ubicacion.id];
+        if (!d || d.error) return null;
+        return currentView === '1DIA' ? d.datos1Dia : d.datos3Dias;
+    }
+
+    function getDirectionEmoji(deg) {
+        if (!deg && deg !== 0) return "?";
+        if (deg >= 315 || deg < 45) return "⬆️ N";
+        if (deg < 135) return "➡️ E";
+        if (deg < 225) return "⬇️ S";
+        return "⬅️ O";
+    }
+
+    // --------------------------------------------------------------
+    // 2. MAPA
+    // --------------------------------------------------------------
+    function inicializarMapa() {
+        if (map) { map.remove(); map = null; }
+        
+        map = L.map('map', {
+            center: [(BBOX.minLat + BBOX.maxLat) / 2, (BBOX.minLon + BBOX.maxLon) / 2],
+            zoom: 11,
+            zoomControl: true
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            maxZoom: 19
+        }).addTo(map);
+
+        map.fitBounds([[BBOX.minLat, BBOX.minLon], [BBOX.maxLat, BBOX.maxLon]]);
+        crearMarcadores();
+    }
+
+    function crearMarcadores() {
+        for (let m of markers) { if (map) map.removeLayer(m); }
+        markers = [];
+
+        for (let ubic of UBICACIONES) {
+            const w = getWeatherData(ubic);
+            const uvColor = w ? w.uvColor || 'uv-verde' : 'uv-verde';
+            
+            let popupContent;
+            if (w) {
+                popupContent = `
+                    <div class="popup-resumen">
+                        <div class="popup-header">
+                            <span>📍 ${ubic.nombre}</span>
+                            <span class="badge-uv ${uvColor.color || 'uv-verde'}">UV ${w.uvIndex || 0}</span>
+                        </div>
+                        <div class="popup-body">
+                            <div class="popup-grid">
+                                <div class="p-item"><span class="p-valor ${w.tempColor?.color || 'temp-verde'}">${w.tempMax || '--'}</span>Temp Máx</div>
+                                <div class="p-item"><span class="p-valor ${w.tempColor?.color || 'temp-verde'}">${w.tempMin || '--'}</span>Temp Mín</div>
+                                <div class="p-item"><span class="p-valor ${w.precipColor || 'precip-verde'}">${w.precipitacionTotal || '0 mm'}</span>Precip</div>
+                                <div class="p-item"><span class="p-valor ${w.vientoColor || 'wind-verde'}">${w.vientoVel || '0 km/h'}</span>Viento</div>
+                                <div class="p-item"><span class="p-valor ${w.vientoColor || 'wind-verde'}">${w.rafagaVel || '0 km/h'}</span>Ráfaga</div>
+                                <div class="p-item"><span class="p-valor ${w.uvColor?.color || 'uv-verde'}">${w.uvIndex || 0}</span>UV</div>
+                            </div>
+                        </div>
+                        <div class="popup-footer">Click para ver detalle</div>
+                    </div>
+                `;
+            } else if (datosClima[ubic.id]?.error) {
+                popupContent = `<div class="error-card">❌ ${datosClima[ubic.id].error}</div>`;
+            } else {
+                popupContent = `<div class="cargando-card">⏳ Cargando...</div>`;
+            }
+            
+            const marker = L.circleMarker([ubic.lat, ubic.lon], {
+                radius: 9,
+                fillColor: w && !datosClima[ubic.id]?.error ? '#ffb347' : '#888',
+                color: '#0f2f3b',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.7
+            }).addTo(map);
+
+            marker.bindPopup(popupContent, { maxWidth: 300, minWidth: 200, className: 'custom-popup' });
+            marker.bindTooltip(ubic.nombre, { permanent: false, direction: 'top' });
+            
+            marker.on('click', function() {
+                selectedEstacion = ubic.id;
+                actualizarPanel(ubic.id);
+                actualizarDesglose(ubic.id);
+            });
+
+            markers.push(marker);
+        }
+    }
+
+    function actualizarPopups() {
+        for (let i = 0; i < markers.length; i++) {
+            const ubic = UBICACIONES[i];
+            const w = getWeatherData(ubic);
+            const uvColor = w ? w.uvColor || 'uv-verde' : 'uv-verde';
+            
+            let popupContent;
+            if (w) {
+                popupContent = `
+                    <div class="popup-resumen">
+                        <div class="popup-header">
+                            <span>📍 ${ubic.nombre}</span>
+                            <span class="badge-uv ${uvColor.color || 'uv-verde'}">UV ${w.uvIndex || 0}</span>
+                        </div>
+                        <div class="popup-body">
+                            <div class="popup-grid">
+                                <div class="p-item"><span class="p-valor ${w.tempColor?.color || 'temp-verde'}">${w.tempMax || '--'}</span>Temp Máx</div>
+                                <div class="p-item"><span class="p-valor ${w.tempColor?.color || 'temp-verde'}">${w.tempMin || '--'}</span>Temp Mín</div>
+                                <div class="p-item"><span class="p-valor ${w.precipColor || 'precip-verde'}">${w.precipitacionTotal || '0 mm'}</span>Precip</div>
+                                <div class="p-item"><span class="p-valor ${w.vientoColor || 'wind-verde'}">${w.vientoVel || '0 km/h'}</span>Viento</div>
+                                <div class="p-item"><span class="p-valor ${w.vientoColor || 'wind-verde'}">${w.rafagaVel || '0 km/h'}</span>Ráfaga</div>
+                                <div class="p-item"><span class="p-valor ${w.uvColor?.color || 'uv-verde'}">${w.uvIndex || 0}</span>UV</div>
+                            </div>
+                        </div>
+                        <div class="popup-footer">Click para ver detalle</div>
+                    </div>
+                `;
+            } else if (datosClima[ubic.id]?.error) {
+                popupContent = `<div class="error-card">❌ ${datosClima[ubic.id].error}</div>`;
+            } else {
+                popupContent = `<div class="cargando-card">⏳ Cargando...</div>`;
+            }
+            
+            markers[i].setPopupContent(popupContent);
+            markers[i].setStyle({
+                fillColor: w && !datosClima[ubic.id]?.error ? '#ffb347' : '#888'
+            });
+        }
+        
+        if (selectedEstacion) {
+            actualizarPanel(selectedEstacion);
+            actualizarDesglose(selectedEstacion);
+        }
+    }
+
+    // --------------------------------------------------------------
+    // 3. PANEL LATERAL
+    // --------------------------------------------------------------
+    function actualizarPanel(estacionId) {
+        const ubic = UBICACIONES.find(u => u.id === estacionId);
+        if (!ubic) return;
+        
+        const w = getWeatherData(ubic);
+        if (!w) {
+            if (datosClima[ubic.id]?.error) {
+                panelContent.innerHTML = `<div class="error-card">❌ ${datosClima[ubic.id].error}</div>`;
+            } else {
+                panelContent.innerHTML = `<p style="font-size:clamp(0.5rem, 1vw, 0.6rem); color:#888; text-align:center; padding:15px 0;">Cargando datos...</p>`;
+            }
+            return;
+        }
+
+        const fechaStr = formatLocalDate(w.fechaBase, { weekday: 'long', day: 'numeric', month: 'long' });
+        const tempColor = w.tempColor || { color: 'temp-verde', nivel: 'Confortable' };
+        const uvColor = w.uvColor || { color: 'uv-verde', nivel: 'Bajo' };
+
+        let html = `
+            <div class="estacion-nombre">📍 ${ubic.nombre}</div>
+            <div class="estacion-desc">${ubic.descripcion} · ${fechaStr}</div>
+            
+            <div class="resumen-grid">
+                <div class="item"><span class="valor ${tempColor.color}">${w.tempMax}</span><span class="etiqueta">Máx</span></div>
+                <div class="item"><span class="valor ${tempColor.color}">${w.tempMin}</span><span class="etiqueta">Mín</span></div>
+                <div class="item"><span class="valor ${w.precipColor}">${w.precipitacionTotal}</span><span class="etiqueta">Precip</span></div>
+                <div class="item"><span class="valor ${w.vientoColor}">${w.vientoVel}</span><span class="etiqueta">Viento</span></div>
+                <div class="item"><span class="valor ${w.vientoColor}">${w.rafagaVel}</span><span class="etiqueta">Ráfaga</span></div>
+                <div class="item"><span class="valor ${uvColor.color}">${w.uvIndex}</span><span class="etiqueta">UV ${uvColor.nivel}</span></div>
+            </div>
+        `;
+
+        html += `<div class="panel-charts">
+            <div class="chart-container"><canvas id="chartTemp"></canvas></div>
+            <div class="chart-container"><canvas id="chartPrecip"></canvas></div>
+        </div>`;
+        
+        html += `<div style="font-size:clamp(0.4rem, 0.8vw, 0.5rem); color:#888; text-align:center; margin-top:2px;">${w.isMultiDay ? 'Pronóstico 3 días' : 'Pronóstico horario'}</div>`;
+        
+        panelContent.innerHTML = html;
+        
+        setTimeout(() => {
+            if (w.isMultiDay) {
+                renderChart3Dias(w);
+            } else {
+                renderChart1Dia(w);
+            }
+        }, 50);
+    }
+
+    // --------------------------------------------------------------
+    // 4. DESGLOSE HORARIO
+    // --------------------------------------------------------------
+    function actualizarDesglose(estacionId) {
+        const ubic = UBICACIONES.find(u => u.id === estacionId);
+        if (!ubic) return;
+        
+        const w = getWeatherData(ubic);
+        if (!w) {
+            if (datosClima[ubic.id]?.error) {
+                desgloseContenido.innerHTML = `<div class="error-card">❌ ${datosClima[ubic.id].error}</div>`;
+            } else {
+                desgloseContenido.innerHTML = `<p style="font-size:clamp(0.5rem, 1vw, 0.6rem); color:#888; text-align:center; padding:10px 0;">Cargando datos...</p>`;
+            }
+            return;
+        }
+
+        let html = '';
+
+        if (w.isMultiDay) {
+            for (let d = 0; d < w.hourlyDays.length; d++) {
+                const day = w.hourlyDays[d];
+                const fechaStr = formatLocalDate(day.date, { weekday: 'short', day: 'numeric' });
+                html += generarDiaCard(fechaStr, day);
+            }
+        } else {
+            const fechaStr = formatLocalDate(w.fechaBase, { weekday: 'short', day: 'numeric' });
+            html += generarDiaCard(fechaStr, w.allHours);
+        }
+
+        desgloseContenido.innerHTML = html;
+        
+        if (desgloseAbierto) {
+            desgloseContenido.classList.add('mostrar');
+            btnDesgloseToggle.textContent = '📋 Ocultar desglose';
+            btnDesgloseToggle.classList.add('activo');
+        }
+    }
+
+    function generarDiaCard(fechaStr, data) {
+        if (!data || !data.times || data.times.length === 0) {
+            return `<div class="dia-card"><div class="dia-titulo">📅 ${fechaStr}</div><p style="font-size:clamp(0.5rem, 1vw, 0.6rem); color:#888; text-align:center;">Sin datos horarios</p></div>`;
+        }
+
+        let html = `<div class="dia-card">
+            <div class="dia-titulo">📅 ${fechaStr}</div>
+            <div class="dia-grid">
+                <div class="dg-header">Hora</div>
+                <div class="dg-header">🌡️Temperatura</div>
+                <div class="dg-header">💨Viento</div>
+                <div class="dg-header">🌧️Precipitación</div>
+                <div class="dg-header">☔Probabilidad de LLuvia (%)</div>
+                <div class="dg-header">🧭Dirección de Viento</div>`;
+
+        for (let i = 0; i < data.times.length; i++) {
+            const tempColor = obtenerColorTemperatura(data.temps[i]);
+            const precipInfo = clasificarPrecipitacion(data.precip[i]);
+            const windColor = obtenerColorViento(data.wind[i]);
+            const probRaw = Math.min(100, Math.round(data.precip[i] * 8 + 5));
+            const probColor = obtenerColorProbabilidad(probRaw);
+            
+            html += `
+                <div class="dg-cell dg-hora">${String(data.times[i]).padStart(2, '0')}:00</div>
+                <div class="dg-cell ${tempColor.color}">${data.temps[i]}°</div>
+                <div class="dg-cell ${windColor.color}">${data.wind[i]}</div>
+                <div class="dg-cell ${precipInfo.color}">${data.precip[i].toFixed(1)}</div>
+                <div class="dg-cell ${probColor.color}">${probRaw}%</div>
+                <div class="dg-cell">${getDirectionEmoji(data.dir[i])}</div>`;
+        }
+
+        html += `</div></div>`;
+        return html;
+    }
+
+    function toggleDesglose() {
+        desgloseAbierto = !desgloseAbierto;
+        if (desgloseAbierto) {
+            desgloseContenido.classList.add('mostrar');
+            btnDesgloseToggle.textContent = '📋 Ocultar desglose';
+            btnDesgloseToggle.classList.add('activo');
+        } else {
+            desgloseContenido.classList.remove('mostrar');
+            btnDesgloseToggle.textContent = '📋 Ver desglose';
+            btnDesgloseToggle.classList.remove('activo');
+        }
+    }
+
+    // --------------------------------------------------------------
+    // 5. GRÁFICOS CON CHART.JS
+    // --------------------------------------------------------------
+    function renderChart1Dia(w) {
+        if (chartTemp) { chartTemp.destroy(); chartTemp = null; }
+        if (chartPrecip) { chartPrecip.destroy(); chartPrecip = null; }
+
+        const ctxTemp = document.getElementById('chartTemp');
+        const ctxPrecip = document.getElementById('chartPrecip');
+        if (!ctxTemp || !ctxPrecip) return;
+
+        const horas = w.allHours.times.map(h => `${String(h).padStart(2, '0')}:00`);
+        const temps = w.allHours.temps;
+
+        chartTemp = new Chart(ctxTemp, {
+            type: 'line',
+            data: {
+                labels: horas,
+                datasets: [{
+                    label: 'Temperatura (°C)',
+                    data: temps,
+                    borderColor: '#e74c3c',
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 2,
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Temperatura Horaria', font: { size: 9 } }
+                },
+                scales: {
+                    x: { ticks: { font: { size: 7 }, maxTicksLimit: 12 } },
+                    y: { ticks: { font: { size: 7 } } }
+                }
+            }
+        });
+
+        const precip = w.allHours.precip;
+        const prob = w.allHours.precip.map(p => Math.min(100, Math.round(p * 8 + 5)));
+
+        chartPrecip = new Chart(ctxPrecip, {
+            type: 'bar',
+            data: {
+                labels: horas,
+                datasets: [
+                    {
+                        label: 'Precip (mm)',
+                        data: precip,
+                        backgroundColor: precip.map(p => {
+                            const c = clasificarPrecipitacion(p);
+                            return c.color === 'precip-verde' ? '#27ae60' :
+                                   c.color === 'precip-amarillo' ? '#f1c40f' :
+                                   c.color === 'precip-naranja' ? '#e67e22' :
+                                   c.color === 'precip-rojo' ? '#e74c3c' :
+                                   c.color === 'precip-morado' ? '#8e44ad' : '#2c3e50';
+                        }),
+                        borderColor: '#2c3e50',
+                        borderWidth: 0.5,
+                        yAxisID: 'y',
+                        order: 2
+                    },
+                    {
+                        label: 'Probabilidad (%)',
+                        data: prob,
+                        type: 'line',
+                        borderColor: '#2980b9',
+                        backgroundColor: 'rgba(41, 128, 185, 0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 2,
+                        borderWidth: 2,
+                        yAxisID: 'y1',
+                        order: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { font: { size: 7 }, boxWidth: 8 } },
+                    title: { display: true, text: 'Precipitación y Probabilidad', font: { size: 9 } }
+                },
+                scales: {
+                    x: { ticks: { font: { size: 7 }, maxTicksLimit: 12 } },
+                    y: { 
+                        position: 'left',
+                        ticks: { font: { size: 7 } },
+                        title: { display: true, text: 'mm', font: { size: 7 } }
+                    },
+                    y1: {
+                        position: 'right',
+                        ticks: { font: { size: 7 }, max: 100 },
+                        title: { display: true, text: '%', font: { size: 7 } },
+                        grid: { drawOnChartArea: false }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderChart3Dias(w) {
+        if (chartTemp) { chartTemp.destroy(); chartTemp = null; }
+        if (chartPrecip) { chartPrecip.destroy(); chartPrecip = null; }
+
+        const ctxTemp = document.getElementById('chartTemp');
+        const ctxPrecip = document.getElementById('chartPrecip');
+        if (!ctxTemp || !ctxPrecip) return;
+
+        const dias = w.hourlyDays.map(d => formatLocalDate(d.date, { weekday: 'short', day: 'numeric' }));
+        const tempsMax = w.tempsMax || [];
+        const tempsMin = w.tempsMin || [];
+        const precip = w.precipDias || [];
+        const prob = w.probDias || [];
+
+        chartTemp = new Chart(ctxTemp, {
+            type: 'bar',
+            data: {
+                labels: dias,
+                datasets: [
+                    {
+                        label: 'Temp Máx',
+                        data: tempsMax,
+                        backgroundColor: 'rgba(231, 76, 60, 0.7)',
+                        borderColor: '#c0392b',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'Temp Mín',
+                        data: tempsMin,
+                        backgroundColor: 'rgba(52, 152, 219, 0.7)',
+                        borderColor: '#2980b9',
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { font: { size: 7 }, boxWidth: 8 } },
+                    title: { display: true, text: 'Temperatura Máx/Mín', font: { size: 9 } }
+                },
+                scales: {
+                    x: { ticks: { font: { size: 7 } } },
+                    y: { ticks: { font: { size: 7 } } }
+                }
+            }
+        });
+
+        chartPrecip = new Chart(ctxPrecip, {
+            type: 'bar',
+            data: {
+                labels: dias,
+                datasets: [
+                    {
+                        label: 'Precip (mm)',
+                        data: precip,
+                        backgroundColor: precip.map(p => {
+                            const c = clasificarPrecipitacion(p);
+                            return c.color === 'precip-verde' ? '#27ae60' :
+                                   c.color === 'precip-amarillo' ? '#f1c40f' :
+                                   c.color === 'precip-naranja' ? '#e67e22' :
+                                   c.color === 'precip-rojo' ? '#e74c3c' :
+                                   c.color === 'precip-morado' ? '#8e44ad' : '#2c3e50';
+                        }),
+                        borderColor: '#2c3e50',
+                        borderWidth: 0.5,
+                        yAxisID: 'y',
+                        order: 2
+                    },
+                    {
+                        label: 'Probabilidad (%)',
+                        data: prob,
+                        type: 'line',
+                        borderColor: '#2980b9',
+                        backgroundColor: 'rgba(41, 128, 185, 0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 3,
+                        borderWidth: 2,
+                        yAxisID: 'y1',
+                        order: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { font: { size: 7 }, boxWidth: 8 } },
+                    title: { display: true, text: 'Precipitación y Probabilidad', font: { size: 9 } }
+                },
+                scales: {
+                    x: { ticks: { font: { size: 7 } } },
+                    y: { 
+                        position: 'left',
+                        ticks: { font: { size: 7 } },
+                        title: { display: true, text: 'mm', font: { size: 7 } }
+                    },
+                    y1: {
+                        position: 'right',
+                        ticks: { font: { size: 7 }, max: 100 },
+                        title: { display: true, text: '%', font: { size: 7 } },
+                        grid: { drawOnChartArea: false }
+                    }
+                }
+            }
+        });
+    }
+
+    // --------------------------------------------------------------
+    // 6. CARGA DE DATOS CON REINTENTOS
+    // --------------------------------------------------------------
+    async function cargarUbicacion(ubicacion, fechaObj, intento = 0) {
+        const id = ubicacion.id;
+        try {
+            const lat = ubicacion.lat;
+            const lon = ubicacion.lon;
+            
+            // Ejecutar ambas solicitudes en paralelo con retry individual
+            const [d1, d3] = await Promise.all([
+                fetchWeatherData(lat, lon, fechaObj, '1DIA'),
+                fetchWeatherData(lat, lon, fechaObj, '3DIAS')
+            ]);
+            
+            datosClima[id] = { ...datosClima[id], datos1Dia: d1, datos3Dias: d3, error: null, cargando: false };
+            return true;
+        } catch (err) {
+            console.error(`Error cargando ${ubicacion.nombre}: ${err.message}`);
+            datosClima[id] = { ...datosClima[id], error: err.message, cargando: false };
+            return false;
+        }
+    }
+
+    async function cargarTodas(fechaStr) {
+        if (!fechaStr) return;
+        if (cargando) return;
+        
+        cargando = true;
+        fechaBaseActual = fechaStr;
+        const fechaObj = parseLocalDate(fechaStr);
+        mostrarAlerta("Cargando datos... (puede tomar unos segundos)", false);
+        
+        // Inicializar estado de carga
+        for (let u of UBICACIONES) {
+            datosClima[u.id] = { cargando: true, datos1Dia: null, datos3Dias: null, error: null };
+        }
+        
+        // Actualizar popups para mostrar "Cargando..."
+        actualizarPopups();
+        
+        // Cargar estaciones una por una con delay para evitar rate limit
+        const resultados = [];
+        for (let i = 0; i < UBICACIONES.length; i++) {
+            const ubic = UBICACIONES[i];
+            // Mostrar progreso
+            mostrarAlerta(`Cargando ${i+1}/${UBICACIONES.length}: ${ubic.nombre}...`, false);
+            
+            // Intentar cargar con reintentos
+            let exito = false;
+            for (let intento = 1; intento <= 4; intento++) {
+                exito = await cargarUbicacion(ubic, fechaObj, intento);
+                if (exito) break;
+                if (intento < 4) {
+                    // Esperar antes de reintentar (con backoff exponencial)
+                    const delay = 2000 * intento;
+                    console.log(`Esperando ${delay}ms antes de reintentar ${ubic.nombre}`);
+                    await sleep(delay);
+                }
+            }
+            resultados.push(exito);
+            
+            // Actualizar popups después de cada estación
+            actualizarPopups();
+            
+            // Pequeña pausa entre estaciones para evitar rate limit
+            if (i < UBICACIONES.length - 1) {
+                await sleep(1000);
+            }
+        }
+        
+        // Contar éxitos
+        const exitos = resultados.filter(r => r).length;
+        const fallos = UBICACIONES.length - exitos;
+        
+        if (fallos > 0) {
+            mostrarAlerta(`⚠️ ${exitos} estaciones cargadas, ${fallos} con error. Reintenta con "Obtener"`, false);
+        } else {
+            mostrarAlerta(`✅ ${exitos} estaciones cargadas correctamente`, false);
+        }
+        
+        // Actualizar popups y paneles
+        actualizarPopups();
+        if (selectedEstacion) {
+            actualizarPanel(selectedEstacion);
+            actualizarDesglose(selectedEstacion);
+        }
+        
+        cargando = false;
+    }
+
+    function mostrarAlerta(msg, err) {
+        const div = document.getElementById('globalAlert');
+        div.innerHTML = `<div style="background:${err?'#f8d7da':'#d4edda'}; padding:3px 8px; border-radius:2rem; font-size:clamp(0.5rem, 1vw, 0.65rem);">${msg}</div>`;
+        // No auto-limpiar para que el usuario vea el estado
+    }
+
+    function setDefault() { 
+        const d = new Date(); 
+        fechaBaseInput.value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; 
+    }
+
+    // --------------------------------------------------------------
+    // 7. INICIALIZACIÓN
+    // --------------------------------------------------------------
+    setDefault();
+    inicializarMapa();
+
+    // Event Listeners
+    cargarBtn.onclick = () => {
+        if (!cargando) cargarTodas(fechaBaseInput.value);
+    };
+    refrescarBtn.onclick = () => { 
+        if (!cargando && fechaBaseActual) cargarTodas(fechaBaseActual); 
+    };
+    
+    informe1DiaBtn.onclick = () => { 
+        if (cargando) return;
+        currentView = '1DIA'; 
+        actualizarPopups();
+        if (selectedEstacion) {
+            actualizarPanel(selectedEstacion);
+            actualizarDesglose(selectedEstacion);
+        }
+        mostrarAlerta("Vista 1 día", false); 
+    };
+    
+    informe3DiasBtn.onclick = () => { 
+        if (cargando) return;
+        currentView = '3DIAS'; 
+        actualizarPopups();
+        if (selectedEstacion) {
+            actualizarPanel(selectedEstacion);
+            actualizarDesglose(selectedEstacion);
+        }
+        mostrarAlerta("Vista 3 días", false); 
+    };
+
+    // Cargar datos iniciales después de que el mapa esté listo
+    setTimeout(() => {
+        cargarTodas(fechaBaseInput.value);
+    }, 1000);
+
+    // Redimensionar mapa al cambiar tamaño de ventana
+    window.addEventListener('resize', function() {
+        if (map) {
+            setTimeout(() => map.invalidateSize(), 300);
+        }
+    });
+</script>
+</body>
+</html>
